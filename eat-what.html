@@ -222,8 +222,13 @@
                 <div class="flex items-start gap-3">
                     <i class="fa-solid fa-exclamation-circle text-red-500 text-xl flex-shrink-0 mt-0.5"></i>
                     <div>
-                        <h4 class="font-black text-red-700 mb-1">定位服务暂时不可用</h4>
-                        <p class="text-sm text-red-600">请使用上方地址搜索功能，手动输入你的位置</p>
+                        <h4 class="font-black text-red-700 mb-1">当前环境无法使用定位</h4>
+                        <p class="text-sm text-red-600">由于浏览器安全限制，定位功能需要在HTTPS环境下使用。</p>
+                        <div class="mt-2 bg-white border-2 border-red-300 rounded-lg p-2">
+                            <p class="text-xs text-red-700 font-bold">💡 解决方案：</p>
+                            <p class="text-xs text-red-600 mt-1">1. 在手机浏览器访问线上版本</p>
+                            <p class="text-xs text-red-600">2. 或在下方输入框手动输入地址</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -388,15 +393,16 @@
                 extensions: 'all'
             });
             
-            // 初始化定位
+        // 初始化定位
             geolocation = new AMap.Geolocation({
-                enableHighAccuracy: true,
-                timeout: 10000,
+                enableHighAccuracy: false,  // 先使用网络定位，提高成功率
+                timeout: 15000,            // 延长超时时间
                 showButton: false,
                 showMarker: false,
                 showCircle: false,
                 panToLocation: false,
-                zoomToAccuracy: false
+                zoomToAccuracy: false,
+                useNative: true            // 使用浏览器原生定位
             });
             
             map.addControl(geolocation);
@@ -475,32 +481,106 @@
             locateBtn.disabled = true;
             locateError.classList.add('hidden');
             
+            // 首先尝试使用高德定位
             geolocation.getCurrentPosition(function(status, result) {
-                locateBtn.innerHTML = '<i class="fa-solid fa-crosshairs"></i><span>使用当前位置</span>';
-                locateBtn.disabled = false;
-                
                 if (status === 'complete') {
-                    currentLocation = {
-                        lng: result.position.lng,
-                        lat: result.position.lat,
-                        name: result.formattedAddress || '当前位置'
-                    };
-                    updateLocationDisplay(result.formattedAddress || '当前位置');
-                    enableSearchButton();
-                    showToast('定位成功', 'success');
-                    
-                    // 更新输入框
-                    document.getElementById('address-input').value = result.formattedAddress || '当前位置';
-                    document.getElementById('confirm-address-btn').disabled = false;
-                    
-                    // 隐藏错误提示
-                    locateError.classList.add('hidden');
+                    handleLocationSuccess(result);
                 } else {
-                    // 显示定位失败提示
-                    locateError.classList.remove('hidden');
-                    showToast('定位失败，请手动输入地址', 'error');
+                    // 高德定位失败，尝试浏览器原生定位
+                    console.log('高德定位失败，尝试浏览器原生定位...');
+                    tryBrowserGeolocation();
                 }
             });
+        }
+
+        // 处理定位成功
+        function handleLocationSuccess(result) {
+            const locateBtn = document.getElementById('locate-btn');
+            const locateError = document.getElementById('locate-error');
+            
+            locateBtn.innerHTML = '<i class="fa-solid fa-crosshairs"></i><span>使用当前位置</span>';
+            locateBtn.disabled = false;
+            
+            currentLocation = {
+                lng: result.position.lng,
+                lat: result.position.lat,
+                name: result.formattedAddress || result.address || '当前位置'
+            };
+            
+            updateLocationDisplay(result.formattedAddress || result.address || '当前位置');
+            enableSearchButton();
+            showToast('定位成功！', 'success');
+            
+            // 更新输入框
+            document.getElementById('address-input').value = result.formattedAddress || result.address || '当前位置';
+            document.getElementById('confirm-address-btn').disabled = false;
+            
+            // 隐藏错误提示
+            locateError.classList.add('hidden');
+            
+            console.log('定位成功:', currentLocation);
+        }
+
+        // 尝试浏览器原生定位
+        function tryBrowserGeolocation() {
+            if (!navigator.geolocation) {
+                showLocationError('您的浏览器不支持定位功能');
+                return;
+            }
+            
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    // 成功获取位置，使用逆地理编码获取地址
+                    const result = {
+                        position: {
+                            lng: position.coords.longitude,
+                            lat: position.coords.latitude
+                        },
+                        address: `纬度: ${position.coords.latitude.toFixed(4)}, 经度: ${position.coords.longitude.toFixed(4)}`
+                    };
+                    
+                    // 使用逆地理编码获取详细地址
+                    geocoder.getAddress([position.coords.longitude, position.coords.latitude], function(status, geoResult) {
+                        if (status === 'complete' && geoResult.regeocode) {
+                            result.formattedAddress = geoResult.regeocode.formattedAddress;
+                        }
+                        handleLocationSuccess(result);
+                    });
+                },
+                function(error) {
+                    const errorMessages = {
+                        1: '用户拒绝了位置权限，请在浏览器设置中允许定位权限',
+                        2: '无法获取位置信息，请检查网络或GPS信号',
+                        3: '定位超时，请稍后重试或手动输入地址'
+                    };
+                    showLocationError(errorMessages[error.code] || '定位失败: ' + error.message);
+                },
+                {
+                    enableHighAccuracy: false,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        // 显示定位错误
+        function showLocationError(message) {
+            const locateBtn = document.getElementById('locate-btn');
+            const locateError = document.getElementById('locate-error');
+            
+            locateBtn.innerHTML = '<i class="fa-solid fa-crosshairs"></i><span>使用当前位置</span>';
+            locateBtn.disabled = false;
+            
+            // 更新错误提示内容
+            const errorContent = document.querySelector('#locate-error .text-red-600');
+            if (errorContent) {
+                errorContent.textContent = message;
+            }
+            
+            locateError.classList.remove('hidden');
+            showToast('定位失败: ' + message, 'error');
+            
+            console.error('定位失败:', message);
         }
 
         // 更新位置显示
