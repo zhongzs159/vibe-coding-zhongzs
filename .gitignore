@@ -1,0 +1,11 @@
+# 忽略临时文件和大型数据文件
+*.pyc
+__pycache__/
+*.log
+node_modules/
+.env
+*.csv
+*.txt
+ocr_output/
+scripts/
+*.traineddata

@@ -1,0 +1,18 @@
+[build]
+  publish = "."
+  command = ""
+
+[[redirects]]
+  from = "/eat-what"
+  to = "/eat-what.html"
+  status = 200
+
+[[redirects]]
+  from = "/word-extractor"
+  to = "/word-extractor.html"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/code_artifact.html"
+  status = 200

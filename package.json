@@ -1,0 +1,10 @@
+{
+  "name": "vibe-coding-website",
+  "version": "1.0.0",
+  "description": "个人创意空间网站",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {}
+}

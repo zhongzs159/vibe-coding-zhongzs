@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>等会儿吃啥 - 餐厅随机选择器</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 高德地图 JS API -->
+    <script type="text/javascript">
+        window._AMapSecurityConfig = {
+            securityJsCode: '83654985f8f0edadc7f390a3b4f440a6',
+        }
+    </script>
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=0bcf4a088cd6d0b92a0de24fa04cd625&plugin=AMap.Geolocation,AMap.PlaceSearch,AMap.AutoComplete,AMap.Geocoder"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brutalistCoral: '#FF5F7E',
+                        brutalistBlue: '#3B82F6',
+                        brutalistYellow: '#FFD043',
+                        brutalistPurple: '#8B5CF6',
+                        brutalistGreen: '#10B981',
+                        brutalistOrange: '#FF823A',
+                        brutalistCream: '#F8F6F0',
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'brutal': '4px 4px 0px 0px #000000',
+                        'brutal-lg': '8px 8px 0px 0px #000000',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #FAF9F6;
+        }
+        .brutal-card {
+            border: 4px solid #000000;
+            box-shadow: 6px 6px 0px 0px #000000;
+            border-radius: 24px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .brutal-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 8px 8px 0px 0px #000000;
+        }
+        .brutal-btn-primary {
+            border: 3px solid #000000;
+            background-color: #000000;
+            color: #ffffff;
+            box-shadow: 4px 4px 0px 0px #000000;
+            border-radius: 12px;
+            transition: all 0.15s ease;
+        }
+        .brutal-btn-primary:hover {
+            background-color: #FF5F7E;
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px 0px #000000;
+        }
+        .brutal-btn-secondary {
+            border: 3px solid #000000;
+            background-color: #ffffff;
+            color: #000000;
+            box-shadow: 4px 4px 0px 0px #000000;
+            border-radius: 12px;
+            transition: all 0.15s ease;
+        }
+        .brutal-btn-secondary:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px 0px #000000;
+        }
+        .brutal-btn-random {
+            border: 3px solid #000000;
+            background-color: #FF5F7E;
+            color: #ffffff;
+            box-shadow: 4px 4px 0px 0px #000000;
+            border-radius: 16px;
+            transition: all 0.2s ease;
+            animation: pulse 2s infinite;
+        }
+        .brutal-btn-random:hover {
+            background-color: #FF823A;
+            transform: translate(-3px, -3px);
+            box-shadow: 7px 7px 0px 0px #000000;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .restaurant-card {
+            border: 3px solid #000000;
+            box-shadow: 4px 4px 0px 0px #000000;
+            border-radius: 16px;
+            transition: all 0.2s ease;
+        }
+        .restaurant-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 6px 6px 0px 0px #000000;
+        }
+        .restaurant-card.selected {
+            border-color: #FF5F7E;
+            box-shadow: 6px 6px 0px 0px #FF5F7E;
+            background-color: #FFF5F7;
+        }
+        .loading-spinner {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 隐藏高德地图logo */
+        .amap-logo, .amap-copyright {
+            display: none !important;
+        }
+        /* 移动端优化 */
+        @media (max-width: 640px) {
+            .brutal-card {
+                border-radius: 16px;
+                border-width: 3px;
+            }
+            .restaurant-card {
+                border-radius: 12px;
+            }
+        }
+    </style>
+</head>
+<body class="text-black overflow-x-hidden min-h-screen">
+
+    <!-- 顶部导航栏 -->
+    <header class="sticky top-0 z-50 bg-white border-b-4 border-black px-4 py-3">
+        <nav class="max-w-4xl mx-auto flex items-center justify-between">
+            <a href="code_artifact.html" class="flex items-center gap-2 font-bold text-lg trae-browser-inspect-draggable">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span class="hidden sm:inline">返回首页</span>
+            </a>
+            <h1 class="text-xl sm:text-2xl font-black flex items-center gap-2">
+                <i class="fa-solid fa-utensils text-brutalistCoral"></i>
+                等会儿吃啥
+            </h1>
+            <div class="w-8"></div>
+        </nav>
+    </header>
+
+    <!-- 主体内容 -->
+    <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+
+        <!-- 地址搜索区域 -->
+        <section class="brutal-card bg-white p-6 space-y-4">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 bg-brutalistBlue text-white border-2 border-black rounded-lg flex items-center justify-center">
+                    <i class="fa-solid fa-location-dot"></i>
+                </div>
+                <h2 class="text-xl font-black">选择你的位置</h2>
+            </div>
+            
+            <!-- 搜索输入框 -->
+            <div class="relative">
+                <input 
+                    type="text" 
+                    id="address-input" 
+                    placeholder="输入地址或地标名称搜索..." 
+                    class="w-full px-4 py-3 pl-10 rounded-xl border-3 border-black bg-white text-base focus:outline-none focus:ring-2 focus:ring-brutalistBlue/30 trae-browser-inspect-draggable"
+                >
+                <i class="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <!-- 手动输入地址提示和确认按钮 -->
+            <div id="manual-address-section" class="space-y-2">
+                <p class="text-xs text-gray-500 text-center">输入地址后点击下方按钮确认位置</p>
+                <button 
+                    id="confirm-address-btn"
+                    onclick="confirmManualAddress()"
+                    disabled
+                    class="brutal-btn-secondary w-full py-3 font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed trae-browser-inspect-draggable"
+                >
+                    <i class="fa-solid fa-check"></i>
+                    <span>确认地址</span>
+                </button>
+            </div>
+            
+            <!-- 分隔符 -->
+            <div class="relative flex items-center justify-center">
+                <div class="border-t-2 border-dashed border-gray-300 w-full"></div>
+                <span class="absolute bg-white px-3 text-sm text-gray-500 font-bold">或者</span>
+            </div>
+            
+            <!-- 快速定位按钮 -->
+            <button 
+                id="locate-btn" 
+                onclick="getCurrentLocation()" 
+                class="brutal-btn-primary w-full py-3 font-bold flex items-center justify-center gap-2 trae-browser-inspect-draggable"
+            >
+                <i class="fa-solid fa-crosshairs"></i>
+                <span>使用当前位置</span>
+            </button>
+            
+            <!-- 定位失败提示 -->
+            <div id="locate-error" class="hidden bg-red-50 border-3 border-red-500 rounded-xl p-4 mt-3">
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-exclamation-circle text-red-500 text-xl flex-shrink-0 mt-0.5"></i>
+                    <div>
+                        <h4 class="font-black text-red-700 mb-1">定位服务暂时不可用</h4>
+                        <p class="text-sm text-red-600">请使用上方地址搜索功能，手动输入你的位置</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 当前位置显示 -->
+            <div id="current-location" class="hidden bg-brutalistYellow/20 border-2 border-black rounded-lg p-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-map-marker-alt text-brutalistCoral"></i>
+                    <span class="font-bold text-sm">已选位置：</span>
+                    <span id="location-text" class="text-sm"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 搜索餐厅区域 -->
+        <section class="brutal-card bg-white p-6 space-y-4">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 bg-brutalistCoral text-white border-2 border-black rounded-lg flex items-center justify-center">
+                    <i class="fa-solid fa-store"></i>
+                </div>
+                <h2 class="text-xl font-black">附近餐厅</h2>
+            </div>
+            
+            <!-- 搜索半径选择 -->
+            <div class="flex items-center gap-2 mb-3">
+                <span class="text-sm font-bold">搜索范围：</span>
+                <select id="radius-select" class="px-3 py-2 rounded-lg border-2 border-black bg-white font-bold text-sm trae-browser-inspect-draggable">
+                    <option value="500">500米</option>
+                    <option value="1000">1公里</option>
+                    <option value="2000">2公里</option>
+                </select>
+            </div>
+            
+            <!-- 搜索餐厅按钮 -->
+            <button 
+                id="search-btn" 
+                onclick="searchRestaurants()" 
+                disabled
+                class="brutal-btn-primary w-full py-3 font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed trae-browser-inspect-draggable"
+            >
+                <i class="fa-solid fa-search"></i>
+                <span>搜索附近餐厅</span>
+            </button>
+            
+            <!-- 加载状态 -->
+            <div id="loading-state" class="hidden text-center py-8">
+                <i class="fa-solid fa-spinner loading-spinner text-4xl text-brutalistBlue"></i>
+                <p class="mt-3 font-bold text-gray-600">正在搜索附近餐厅...</p>
+            </div>
+            
+            <!-- 餐厅列表 -->
+            <div id="restaurant-list" class="space-y-3 hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-bold text-sm text-gray-600">
+                        找到 <span id="restaurant-count" class="text-brutalistCoral">0</span> 家餐厅
+                    </span>
+                </div>
+                <div id="restaurants-container" class="space-y-3 max-h-[400px] overflow-y-auto pr-2"></div>
+            </div>
+            
+            <!-- 无结果提示 -->
+            <div id="no-results" class="hidden text-center py-8">
+                <i class="fa-solid fa-search text-4xl text-gray-400"></i>
+                <p class="mt-3 font-bold text-gray-500">附近没有找到餐厅</p>
+                <p class="text-sm text-gray-400 mt-1">试试扩大搜索范围或换个位置</p>
+            </div>
+        </section>
+
+        <!-- 随机选择区域 -->
+        <section id="random-section" class="hidden brutal-card bg-brutalistYellow p-6 space-y-4">
+            <div class="text-center space-y-4">
+                <div class="w-16 h-16 bg-brutalistCoral text-white border-3 border-black rounded-full flex items-center justify-center mx-auto">
+                    <i class="fa-solid fa-dice text-2xl"></i>
+                </div>
+                <h2 class="text-2xl font-black">不知道吃啥？</h2>
+                <p class="text-gray-700">让命运决定你的下一顿美食！</p>
+                
+                <!-- 随机选择按钮 -->
+                <button 
+                    id="random-btn" 
+                    onclick="randomSelectRestaurant()" 
+                    class="brutal-btn-random w-full py-4 font-black text-lg flex items-center justify-center gap-3 trae-browser-inspect-draggable"
+                >
+                    <i class="fa-solid fa-random text-xl"></i>
+                    <span>随机选一家！</span>
+                </button>
+            </div>
+            
+            <!-- 选中的餐厅 -->
+            <div id="selected-restaurant" class="hidden fade-in">
+                <div class="bg-white border-4 border-brutalistCoral rounded-xl p-4 shadow-[6px_6px_0px_0px_#FF5F7E]">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fa-solid fa-star text-brutalistYellow"></i>
+                        <span class="font-black text-lg">命运选择了：</span>
+                    </div>
+                    <div id="selected-restaurant-info" class="space-y-2"></div>
+                    <div class="mt-4 flex gap-2">
+                        <button 
+                            onclick="navigateToRestaurant()" 
+                            class="brutal-btn-primary flex-1 py-2 font-bold flex items-center justify-center gap-2 text-sm trae-browser-inspect-draggable"
+                        >
+                            <i class="fa-solid fa-directions"></i>
+                            <span>导航前往</span>
+                        </button>
+                        <button 
+                            onclick="randomSelectRestaurant()" 
+                            class="brutal-btn-secondary flex-1 py-2 font-bold flex items-center justify-center gap-2 text-sm trae-browser-inspect-draggable"
+                        >
+                            <i class="fa-solid fa-redo"></i>
+                            <span>重新选择</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-black text-white py-6 px-4 border-t-4 border-black mt-8">
+        <div class="max-w-4xl mx-auto text-center">
+            <p class="text-gray-500 text-sm font-bold">© 2026 等会儿吃啥 - 让选择变得简单</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript逻辑 -->
+    <script>
+        // 全局变量
+        let map = null;
+        let currentLocation = null;
+        let restaurants = [];
+        let selectedRestaurant = null;
+        let autoComplete = null;
+        let placeSearch = null;
+        let geolocation = null;
+        let geocoder = null;
+
+        // 初始化地图和搜索服务
+        function initMap() {
+            // 初始化地图（隐藏显示）
+            map = new AMap.Map('map-container', {
+                viewMode: '2D',
+                zoom: 15,
+                center: [116.397428, 39.90923], // 默认北京
+            });
+            
+            // 初始化地理编码器
+            geocoder = new AMap.Geocoder({
+                city: '全国',
+                radius: 1000
+            });
+            
+            // 初始化自动完成
+            autoComplete = new AMap.AutoComplete({
+                input: 'address-input'
+            });
+            
+            // 初始化地点搜索
+            placeSearch = new AMap.PlaceSearch({
+                pageSize: 20,
+                pageIndex: 1,
+                extensions: 'all'
+            });
+            
+            // 初始化定位
+            geolocation = new AMap.Geolocation({
+                enableHighAccuracy: true,
+                timeout: 10000,
+                showButton: false,
+                showMarker: false,
+                showCircle: false,
+                panToLocation: false,
+                zoomToAccuracy: false
+            });
+            
+            map.addControl(geolocation);
+            
+            // 监听地址输入选择
+            autoComplete.on('select', function(e) {
+                if (e.poi && e.poi.location) {
+                    currentLocation = {
+                        lng: e.poi.location.lng,
+                        lat: e.poi.location.lat,
+                        name: e.poi.name
+                    };
+                    updateLocationDisplay(e.poi.name);
+                    enableSearchButton();
+                    showToast('位置已选择', 'success');
+                }
+            });
+            
+            // 监听输入框变化，启用/禁用确认按钮
+            document.getElementById('address-input').addEventListener('input', function(e) {
+                const address = e.target.value.trim();
+                const confirmBtn = document.getElementById('confirm-address-btn');
+                
+                if (address.length > 0) {
+                    confirmBtn.disabled = false;
+                } else {
+                    confirmBtn.disabled = true;
+                }
+            });
+        }
+
+        // 确认手动输入的地址
+        function confirmManualAddress() {
+            const addressInput = document.getElementById('address-input');
+            const address = addressInput.value.trim();
+            
+            if (!address) {
+                showToast('请输入地址', 'error');
+                return;
+            }
+            
+            // 显示加载状态
+            const confirmBtn = document.getElementById('confirm-address-btn');
+            const originalText = confirmBtn.innerHTML;
+            confirmBtn.innerHTML = '<i class="fa-solid fa-spinner loading-spinner"></i><span>定位中...</span>';
+            confirmBtn.disabled = true;
+            
+            // 使用地理编码将地址转换为坐标
+            geocoder.getLocation(address, function(status, result) {
+                confirmBtn.innerHTML = originalText;
+                confirmBtn.disabled = false;
+                
+                if (status === 'complete' && result.geocodes.length > 0) {
+                    const location = result.geocodes[0].location;
+                    currentLocation = {
+                        lng: location.lng,
+                        lat: location.lat,
+                        name: result.geocodes[0].formattedAddress
+                    };
+                    
+                    updateLocationDisplay(result.geocodes[0].formattedAddress);
+                    enableSearchButton();
+                    showToast('位置已确认', 'success');
+                } else {
+                    showToast('未找到该地址，请尝试更详细或换个地址', 'error');
+                }
+            });
+        }
+
+        // 获取当前位置
+        function getCurrentLocation() {
+            const locateBtn = document.getElementById('locate-btn');
+            const locateError = document.getElementById('locate-error');
+            
+            locateBtn.innerHTML = '<i class="fa-solid fa-spinner loading-spinner"></i><span>定位中...</span>';
+            locateBtn.disabled = true;
+            locateError.classList.add('hidden');
+            
+            geolocation.getCurrentPosition(function(status, result) {
+                locateBtn.innerHTML = '<i class="fa-solid fa-crosshairs"></i><span>使用当前位置</span>';
+                locateBtn.disabled = false;
+                
+                if (status === 'complete') {
+                    currentLocation = {
+                        lng: result.position.lng,
+                        lat: result.position.lat,
+                        name: result.formattedAddress || '当前位置'
+                    };
+                    updateLocationDisplay(result.formattedAddress || '当前位置');
+                    enableSearchButton();
+                    showToast('定位成功', 'success');
+                    
+                    // 更新输入框
+                    document.getElementById('address-input').value = result.formattedAddress || '当前位置';
+                    document.getElementById('confirm-address-btn').disabled = false;
+                    
+                    // 隐藏错误提示
+                    locateError.classList.add('hidden');
+                } else {
+                    // 显示定位失败提示
+                    locateError.classList.remove('hidden');
+                    showToast('定位失败，请手动输入地址', 'error');
+                }
+            });
+        }
+
+        // 更新位置显示
+        function updateLocationDisplay(locationName) {
+            const locationDiv = document.getElementById('current-location');
+            const locationText = document.getElementById('location-text');
+            locationDiv.classList.remove('hidden');
+            locationText.textContent = locationName;
+        }
+
+        // 启用搜索按钮
+        function enableSearchButton() {
+            document.getElementById('search-btn').disabled = false;
+        }
+
+        // 搜索餐厅
+        function searchRestaurants() {
+            if (!currentLocation) {
+                showToast('请先选择位置', 'error');
+                return;
+            }
+            
+            const radius = parseInt(document.getElementById('radius-select').value);
+            const loadingState = document.getElementById('loading-state');
+            const restaurantList = document.getElementById('restaurant-list');
+            const noResults = document.getElementById('no-results');
+            const randomSection = document.getElementById('random-section');
+            
+            // 显示加载状态
+            loadingState.classList.remove('hidden');
+            restaurantList.classList.add('hidden');
+            noResults.classList.add('hidden');
+            randomSection.classList.add('hidden');
+            
+            // 搜索餐厅
+            placeSearch.searchNearBy('餐厅', [currentLocation.lng, currentLocation.lat], radius, function(status, result) {
+                loadingState.classList.add('hidden');
+                
+                if (status === 'complete' && result.poiList && result.poiList.pois.length > 0) {
+                    restaurants = result.poiList.pois;
+                    displayRestaurants(restaurants);
+                    restaurantList.classList.remove('hidden');
+                    randomSection.classList.remove('hidden');
+                    document.getElementById('restaurant-count').textContent = restaurants.length;
+                    showToast(`找到 ${restaurants.length} 家餐厅`, 'success');
+                } else {
+                    noResults.classList.remove('hidden');
+                    showToast('附近没有找到餐厅，试试扩大搜索范围', 'warning');
+                }
+            });
+        }
+
+        // 显示餐厅列表
+        function displayRestaurants(restaurantList) {
+            const container = document.getElementById('restaurants-container');
+            container.innerHTML = '';
+            
+            restaurantList.forEach((restaurant, index) => {
+                const distance = calculateDistance(currentLocation, restaurant.location);
+                const card = createRestaurantCard(restaurant, distance, index);
+                container.appendChild(card);
+            });
+        }
+
+        // 创建餐厅卡片
+        function createRestaurantCard(restaurant, distance, index) {
+            const div = document.createElement('div');
+            div.className = 'restaurant-card bg-white p-4 fade-in trae-browser-inspect-draggable';
+            div.id = `restaurant-${index}`;
+            div.onclick = () => selectRestaurant(index);
+            
+            const type = restaurant.type || '餐厅';
+            const rating = Math.floor(Math.random() * 5) + 1; // 模拟评分
+            
+            div.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="w-12 h-12 bg-brutalistBlue/20 border-2 border-black rounded-lg flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-utensils text-brutalistBlue"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="font-bold text-base truncate">${restaurant.name}</h3>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-xs bg-brutalistYellow/30 px-2 py-0.5 rounded font-bold">${type}</span>
+                            <span class="text-xs text-gray-500">${distance}米</span>
+                        </div>
+                        <div class="flex items-center gap-1 mt-1">
+                            ${generateStars(rating)}
+                            <span class="text-xs text-gray-400 ml-1">${rating}.0</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            return div;
+        }
+
+        // 生成星级评分
+        function generateStars(rating) {
+            let stars = '';
+            for (let i = 0; i < 5; i++) {
+                if (i < rating) {
+                    stars += '<i class="fa-solid fa-star text-brutalistYellow text-xs"></i>';
+                } else {
+                    stars += '<i class="fa-solid fa-star text-gray-300 text-xs"></i>';
+                }
+            }
+            return stars;
+        }
+
+        // 计算距离
+        function calculateDistance(loc1, loc2) {
+            const R = 6371000; // 地球半径（米）
+            const dLat = (loc2.lat - loc1.lat) * Math.PI / 180;
+            const dLng = (loc2.lng - loc1.lng) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(loc1.lat * Math.PI / 180) * Math.cos(loc2.lat * Math.PI / 180) *
+                      Math.sin(dLng/2) * Math.sin(dLng/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            const distance = R * c;
+            return Math.round(distance);
+        }
+
+        // 随机选择餐厅
+        function randomSelectRestaurant() {
+            if (restaurants.length === 0) {
+                showToast('没有可选择的餐厅', 'error');
+                return;
+            }
+            
+            // 清除之前的选中状态
+            document.querySelectorAll('.restaurant-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // 随机选择
+            const randomIndex = Math.floor(Math.random() * restaurants.length);
+            selectedRestaurant = restaurants[randomIndex];
+            
+            // 高亮选中的餐厅
+            const selectedCard = document.getElementById(`restaurant-${randomIndex}`);
+            if (selectedCard) {
+                selectedCard.classList.add('selected');
+                selectedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            
+            // 显示选中信息
+            displaySelectedRestaurant(selectedRestaurant, randomIndex);
+            showToast('选好了！命运决定了你的下一餐 🍜', 'success');
+        }
+
+        // 显示选中的餐厅
+        function displaySelectedRestaurant(restaurant, index) {
+            const selectedDiv = document.getElementById('selected-restaurant');
+            const infoDiv = document.getElementById('selected-restaurant-info');
+            const distance = calculateDistance(currentLocation, restaurant.location);
+            
+            selectedDiv.classList.remove('hidden');
+            
+            const type = restaurant.type || '餐厅';
+            const rating = Math.floor(Math.random() * 5) + 1;
+            
+            infoDiv.innerHTML = `
+                <h3 class="font-black text-xl">${restaurant.name}</h3>
+                <div class="flex items-center gap-2 mt-2">
+                    <span class="bg-brutalistCoral text-white text-xs px-2 py-1 rounded font-bold">${type}</span>
+                    <span class="text-sm font-bold text-gray-600">${distance}米</span>
+                </div>
+                <div class="flex items-center gap-1 mt-2">
+                    ${generateStars(rating)}
+                    <span class="text-sm font-bold ml-1">${rating}.0分</span>
+                </div>
+                ${restaurant.address ? `<p class="text-sm text-gray-600 mt-2"><i class="fa-solid fa-map-marker-alt mr-1"></i>${restaurant.address}</p>` : ''}
+            `;
+        }
+
+        // 导航到餐厅
+        function navigateToRestaurant() {
+            if (!selectedRestaurant) {
+                showToast('请先选择餐厅', 'error');
+                return;
+            }
+            
+            // 使用高德地图导航
+            const url = `https://uri.amap.com/navigation?to=${selectedRestaurant.location.lng},${selectedRestaurant.location.lat},${selectedRestaurant.name}&mode=car&coordinate=gaode`;
+            window.open(url, '_blank');
+        }
+
+        // 选择餐厅（点击卡片）
+        function selectRestaurant(index) {
+            selectedRestaurant = restaurants[index];
+            
+            // 清除之前的选中状态
+            document.querySelectorAll('.restaurant-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // 高亮选中的餐厅
+            const selectedCard = document.getElementById(`restaurant-${index}`);
+            if (selectedCard) {
+                selectedCard.classList.add('selected');
+            }
+            
+            // 显示选中信息
+            displaySelectedRestaurant(selectedRestaurant, index);
+        }
+
+        // 显示 Toast 通知
+        function showToast(message, type = 'info') {
+            // 移除已存在的 toast
+            const existingToast = document.querySelector('.toast-notification');
+            if (existingToast) {
+                existingToast.remove();
+            }
+            
+            // 创建 toast 元素
+            const toast = document.createElement('div');
+            toast.className = `toast-notification fixed top-4 left-1/2 -translate-x-1/2 z-[9999] px-6 py-3 rounded-xl border-3 border-black shadow-brutal-lg font-bold text-sm transition-all duration-300`;
+            
+            // 根据类型设置样式
+            const styles = {
+                success: 'bg-brutalistGreen text-white',
+                error: 'bg-brutalistCoral text-white',
+                warning: 'bg-brutalistYellow text-black',
+                info: 'bg-white text-black'
+            };
+            
+            toast.className += ` ${styles[type] || styles.info}`;
+            
+            // 添加图标
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                warning: 'fa-exclamation-triangle',
+                info: 'fa-info-circle'
+            };
+            
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} mr-2"></i>${message}`;
+            
+            // 添加到页面
+            document.body.appendChild(toast);
+            
+            // 自动移除
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, -20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // 页面加载完成后初始化
+        window.onload = function() {
+            initMap();
+        };
+    </script>
+
+    <!-- 隐藏的地图容器 -->
+    <div id="map-container" style="display: none;"></div>
+
+</body>
+</html>
